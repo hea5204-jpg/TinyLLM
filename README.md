@@ -27,6 +27,25 @@ It has picked up some spacing and letter patterns, but it does not write real se
 
 Multiplying two arrays of a million numbers (`benchmark.py`) was 54x to 67x faster in NumPy. The training step gains less, partly because it works on small arrays one example at a time.
 
+### Batch size
+
+`minibatch.py` trains the same size of model on several examples at once with NumPy. Each batch size ran for 10 epochs with 3 random seeds, at the learning rate that worked best for it in a small search.
+
+| Batch size | Learning rate | Updates per epoch | Seconds per epoch | Time to reach 2.20 loss | Best validation loss |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.005 | 120,641 | 3.87 | 7.7 s | 2.114 |
+| 8 | 0.02 | 15,081 | 0.58 | 2.3 s | 2.116 |
+| 32 | 0.2 | 3,771 | 0.20 | 1.4 s | 2.141 |
+| 128 | 0.5 | 943 | 0.11 | 0.2 s | 2.116 |
+
+Best validation loss is the average of the 3 seeds. Time to 2.20 is the median number of epochs times the seconds per epoch.
+
+- Batch size 128 trained about **35x faster per epoch** than batch size 1 and reached about the same loss.
+- Bigger batches needed a higher learning rate, because they update the weights far less often.
+- Runs with different seeds differed by up to about 0.03, so these small loss differences don't show that one batch size learns better.
+
+`test_minibatch.py` checks the math. Batch size 1 matches the original code in `alice_mlp.py`, batch size 32 matches the average of 32 separate gradients, and the gradients agree with measured changes in the loss.
+
 ## How the main model works
 
 ```
@@ -54,7 +73,8 @@ In the order they were built:
 | `dataset.py` | Cleans and splits the book |
 | `alice_mlp.py` | Trains the main model on the book |
 | `benchmark.py`, `benchmark_mlp.py` | Python vs NumPy speed tests |
-| `minibatch.py` | **In progress:** training on 32 examples at once |
+| `minibatch.py` | Trains on many examples at once and compares batch sizes |
+| `test_minibatch.py` | Checks `minibatch.py` against the original code |
 
 The files before `dataset.py` use one short practice sentence or a few numbers, so their losses can't be compared with the book results.
 
@@ -66,21 +86,24 @@ Built with Python 3.13 and NumPy 2.5.5.
 pip install numpy matplotlib
 python mlp.py
 python benchmark_mlp.py
+python test_minibatch.py
+python minibatch.py
 python alice_mlp.py
 ```
 
-`alice_mlp.py` trains from scratch and overwrites `best_model.json` and `training_loss.png`.
+`minibatch.py` takes about 2 to 3 minutes, mostly for batch size 1. `alice_mlp.py` trains from scratch and overwrites `best_model.json` and `training_loss.png`.
 
 ## Limitations
 
 - The model only sees 3 characters, so it can't keep track of words or sentences.
 - The final test chapter has not been scored yet.
-- Results come from one random seed.
+- The main model's results come from one random seed. The batch size results use 3.
+- Learning rates were picked using the validation chapter, so those losses are slightly optimistic.
 - Validation loss was still moving up and down when training stopped, so epoch 3 may not be the best this model can do.
 
 ## Next steps
 
-1. Finish mini-batch training and compare batch sizes
+1. Store the weights as 8-bit integers and measure the accuracy lost
 2. Score the final test chapter once the model is settled
 3. Try attention and a small transformer
 
